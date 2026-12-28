@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VayalVazhi വയൽവഴി</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{font-family:system-ui,sans-serif;background:#f5f7ef;color:#1f2a1c;line-height:1.55}
+header{background:#1f5c35;color:#fff;padding:20px 16px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+header button{width:auto;background:#fff;color:#1f5c35}
+main{max-width:640px;margin:auto;padding:14px}
+h2{margin:22px 0 10px;color:#1f5c35;font-size:1.15rem}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 6px #0001}
+input,select,textarea{width:100%;padding:12px;border:1px solid #bbc7b3;border-radius:10px;font:inherit;margin-bottom:8px;background:#fff;color:#1f2a1c}
+button,a.btn{display:block;width:100%;text-align:center;border:0;background:#1f7a43;color:#fff;padding:11px 14px;border-radius:10px;font:inherit;font-weight:600;text-decoration:none;margin-top:8px}
+button.alt{background:#e7eee1;color:#1f5c35}
+label.ck{display:flex;gap:8px;font-size:.9rem}label.ck input{width:auto}
+small{color:#66735f}
+.price{font-size:1.2rem;font-weight:700}
+#qr{display:flex;justify-content:center;margin:10px}
+</style>
+</head>
+<body>
+<header><div><h1>🌾 <span data-t="name"></span></h1><small style="color:#dcebd9" data-t="tag"></small></div><button id="lang"></button></header>
+<main>
+<p id="msg" role="status" class="card" hidden></p>
+
+<section id="out" class="card">
+<h2 data-t="login"></h2>
+<select id="role"><option value="farmer" data-t="farmer"></option><option value="buyer" data-t="buyer"></option></select>
+<button id="login" data-t="google"></button>
+</section>
+
+<div id="app" hidden>
+<div class="card"><b id="who"></b><button class="alt" id="logout" data-t="logout"></button></div>
+
+<section id="story" class="card" hidden></section>
+
+<form id="add" class="card" hidden>
+<h2 data-t="add"></h2>
+<input id="name" data-p="fname" required maxlength="60">
+<input id="item" data-p="item" required maxlength="60">
+<input id="price" type="number" inputmode="decimal" min="1" max="1000000" step="any" data-p="price" required>
+<input id="qty" data-p="qty" required maxlength="30">
+<input id="place" data-p="place" required maxlength="60">
+<input id="phone" inputmode="numeric" pattern="[6-9][0-9]{9}" data-p="phone" required>
+<textarea id="about" data-p="about" maxlength="400"></textarea>
+<label class="ck"><input type="checkbox" id="pre"><span data-t="preok"></span></label>
+<label class="ck"><input type="checkbox" required><span data-t="consent"></span></label>
+<button data-t="send"></button>
+</form>
+
+<h2 data-t="products"></h2>
+<input id="q" data-p="search">
+<div id="list"></div>
+
+<h2 data-t="meter"></h2>
+<div class="card">
+<select id="crop"></select>
+<input id="offer" type="number" inputmode="decimal" data-p="offer">
+<div id="result"></div>
+</div>
+
+<form id="rate" class="card" hidden>
+<h2 data-t="rate"></h2>
+<input id="rcrop" data-p="item" required maxlength="40">
+<input id="rin" type="number" step="any" min="1" data-p="india" required>
+<input id="rint" type="number" step="any" min="1" data-p="intl" required>
+<input id="rsrc" data-p="source" required maxlength="80">
+<button data-t="save"></button>
+</form>
+
+<h2 data-t="soon"></h2>
+<div class="card" data-t="soontext"></div>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyAwWau38_hWYJFAL0cWva9mteuzPyOak8A",
+  authDomain: "vayalvazhi-3bc8b.firebaseapp.com",
+  projectId: "vayalvazhi-3bc8b",
+  storageBucket: "vayalvazhi-3bc8b.firebasestorage.app",
+  messagingSenderId: "747089013979",
+  appId: "1:747089013979:web:f4699f34ea9552efef70fe"
+});
+const auth = getAuth(app), db = getFirestore(app);
+
+const T = {
+ml:{other:"English",name:"വയൽവഴി",tag:"വയനാടൻ കർഷകരിൽ നിന്ന് നേരിട്ട്",login:"ലോഗിൻ",farmer:"ഞാൻ കർഷകൻ",buyer:"ഞാൻ വാങ്ങുന്നയാൾ",google:"Google ഉപയോഗിച്ച് ലോഗിൻ",logout:"ലോഗൗട്ട്",add:"ഉൽപ്പന്നം ചേർക്കുക",fname:"കർഷകന്റെ പേര്",item:"ഉൽപ്പന്നം",price:"വില (₹)",qty:"അളവ് (ഉദാ: 1 kg)",place:"സ്ഥലം",phone:"വാട്സാപ്പ് നമ്പർ (10 അക്കം)",about:"കൃഷിയെക്കുറിച്ച് (കർഷകന്റെ കഥ)",preok:"വിളവെടുപ്പിന് മുമ്പേ ബുക്കിങ് സ്വീകരിക്കും",consent:"ഈ പേരും നമ്പറും സൈറ്റിൽ കാണിക്കാൻ കർഷകന്റെ സമ്മതമുണ്ട്",send:"അംഗീകാരത്തിന് അയക്കുക",products:"ഉൽപ്പന്നങ്ങൾ",search:"ഉൽപ്പന്നമോ സ്ഥലമോ തിരയൂ",meter:"ന്യായവില മീറ്റർ",offer:"നിങ്ങളുടെ വില (₹/kg)",rate:"ഇന്നത്തെ വിപണിവില (അഡ്മിൻ)",india:"ഇന്ത്യൻ വില ₹/kg",intl:"അന്താരാഷ്ട്ര വില ₹/kg",source:"ഉറവിടം",save:"സേവ് ചെയ്യുക",soon:"🔒 ഭാവിയിൽ",soontext:"കർഷക ഷെയർ, നിക്ഷേപം: നിയമാനുമതിക്ക് ശേഷം മാത്രം. ഇപ്പോൾ പണം സ്വീകരിക്കുന്നില്ല.",order:"വാട്സാപ്പിൽ ഓർഡർ",book:"മുൻകൂർ ബുക്ക് ചെയ്യുക",story:"കർഷകന്റെ കഥ / QR",pending:"അംഗീകാരം കാത്തിരിക്കുന്നു",approve:"അംഗീകരിക്കുക",del:"ഒഴിവാക്കുക",sure:"ഒഴിവാക്കണോ?",none:"ഒന്നും കിട്ടിയില്ല",sent:"അയച്ചു. അംഗീകാരത്തിന് ശേഷം എല്ലാവർക്കും കാണാം.",err:"പ്രശ്നം: ",norate:"വിപണിവില ഇതുവരെ ചേർത്തിട്ടില്ല.",in_:"ഇന്ത്യൻ വിപണി",world:"അന്താരാഷ്ട്ര വിപണി",ofin:"ഇന്ത്യൻ വിലയുടെ",close:"അടയ്ക്കുക"},
+en:{other:"മലയാളം",name:"VayalVazhi",tag:"Direct from Wayanad farmers",login:"Sign in",farmer:"I am a farmer",buyer:"I am a buyer",google:"Sign in with Google",logout:"Sign out",add:"Add a product",fname:"Farmer's name",item:"Product",price:"Price (₹)",qty:"Quantity (e.g. 1 kg)",place:"Place",phone:"WhatsApp number (10 digits)",about:"About the farm (farmer's story)",preok:"Accepts booking before harvest",consent:"The farmer agrees to show this name and number on the site",send:"Send for approval",products:"Products",search:"Search product or place",meter:"Fair price meter",offer:"Your price (₹/kg)",rate:"Today's market price (admin)",india:"Indian price ₹/kg",intl:"International price ₹/kg",source:"Source",save:"Save",soon:"🔒 Coming soon",soontext:"Farmer shares and investment: only after legal approval. No money is accepted now.",order:"Order on WhatsApp",book:"Pre-book",story:"Farmer's story / QR",pending:"Waiting for approval",approve:"Approve",del:"Delete",sure:"Delete this?",none:"Nothing found",sent:"Sent. Everyone can see it after approval.",err:"Problem: ",norate:"No market price added yet.",in_:"Indian market",world:"International market",ofin:"of Indian price"}
+};
+T.en.close="Close";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = { get(k){ try{return localStorage.getItem(k)}catch{return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch{} } };
+let lang = store.get("lang") === "en" ? "en" : "ml", user = null, admin = false, items = [], rates = [];
+const t = k => T[lang][k];
+const say = m => { $("msg").textContent = m; $("msg").hidden = !m; };
+const fail = e => say(t("err") + (e.code || e.message));
+
+function translate(){
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+  document.querySelectorAll("[data-p]").forEach(e => e.placeholder = t(e.dataset.p));
+  $("lang").textContent = t("other");
+  if(user){ who(); list(); crops(); }
+}
+const role = () => store.get("role") === "farmer" ? "farmer" : "buyer";
+function who(){ $("who").textContent = `${user.displayName || ""} · ${t(role())}`; }
+
+async function load(){
+  const c = collection(db,"products");
+  const snaps = admin ? [await getDocs(c)] : await Promise.all([getDocs(query(c, where("approved","==",true))), getDocs(query(c, where("uid","==",user.uid)))]);
+  const m = new Map(); snaps.forEach(s => s.forEach(d => m.set(d.id, {id:d.id, ...d.data()})));
+  items = [...m.values()];
+  rates = (await getDocs(collection(db,"prices"))).docs.map(d => d.data());
+  list(); crops(); story();
+}
+const wa = (p, text) => `https://wa.me/91${encodeURIComponent(p.phone)}?text=${encodeURIComponent(text + ": " + p.item + " (" + p.qty + ")")}`;
+const links = p => `<a class="btn" target="_blank" rel="noopener" href="${esc(wa(p,t("order")))}">${t("order")}</a>` +
+  (p.pre ? `<a class="btn" target="_blank" rel="noopener" href="${esc(wa(p,t("book")))}">${t("book")}</a>` : "");
+function list(){
+  const q = $("q").value.trim().toLowerCase();
+  $("list").innerHTML = items.filter(p => (p.item+" "+p.place+" "+p.name).toLowerCase().includes(q)).map(p => `<div class="card">
+  <b>${esc(p.item)}</b><br><span class="price">${t("price")}: ${esc(p.price)}</span> / ${esc(p.qty)}<br>👨‍🌾 ${esc(p.name)} · 📍 ${esc(p.place)}
+  ${p.approved ? links(p) + `<button class="alt" data-a="story" data-id="${esc(p.id)}">${t("story")}</button>` : `<p><small>⏳ ${t("pending")}</small></p>`}
+  ${admin && !p.approved ? `<button data-a="ok" data-id="${esc(p.id)}">${t("approve")}</button>` : ""}
+  ${admin || p.uid === user.uid ? `<button class="alt" data-a="del" data-id="${esc(p.id)}">${t("del")}</button>` : ""}
+  </div>`).join("") || `<p>${t("none")}</p>`;
+}
+function story(){
+  const id = new URLSearchParams(location.search).get("p"), p = items.find(x => x.id === id && x.approved), box = $("story");
+  box.hidden = !p; if(!p) return;
+  box.innerHTML = `<h2>${esc(p.name)} · ${esc(p.item)}</h2><p>📍 ${esc(p.place)}</p><p>${esc(p.about)}</p><div id="qr"></div>${links(p)}<button class="alt" data-a="close">${t("close")}</button>`;
+  if(window.QRCode) new QRCode($("qr"), {text: location.href, width:180, height:180});
+}
+function crops(){
+  const was = $("crop").value;
+  $("crop").innerHTML = rates.map((r,i) => `<option value="${i}">${esc(r.crop)}</option>`).join("");
+  if(rates[was]) $("crop").value = was;
+  meter();
+}
+function meter(){
+  const r = rates[$("crop").value]; $("crop").hidden = $("offer").hidden = !rates.length;
+  if(!r){ $("result").textContent = t("norate"); return; }
+  const v = Number($("offer").value);
+  $("result").innerHTML = `<p>${t("in_")}: <b>₹${esc(r.india)}</b><br>${t("world")}: <b>₹${esc(r.intl)}</b></p>` +
+    (v > 0 ? `<p><b>${Math.round(v/r.india*100)}%</b> ${t("ofin")}</p>` : "") + `<small>${esc(r.date)} · ${t("source")}: ${esc(r.source)}</small>`;
+}
+
+document.body.addEventListener("click", async e => {
+  const b = e.target.closest("[data-a]"); if(!b) return;
+  const {a, id} = b.dataset;
+  try{
+    if(a === "story"){ history.replaceState(null,"","?p="+encodeURIComponent(id)); story(); scrollTo(0,0); }
+    if(a === "close"){ history.replaceState(null,"",location.pathname); story(); }
+    if(a === "ok"){ await updateDoc(doc(db,"products",id), {approved:true}); await load(); }
+    if(a === "del" && confirm(t("sure"))){ await deleteDoc(doc(db,"products",id)); await load(); }
+  }catch(err){ fail(err); }
+});
+$("lang").onclick = () => { lang = lang === "ml" ? "en" : "ml"; store.set("lang",lang); translate(); };
+$("login").onclick = () => { store.set("role",$("role").value); say(""); signInWithPopup(auth, new GoogleAuthProvider()).catch(fail); };
+$("logout").onclick = () => signOut(auth);
+$("q").oninput = () => list();
+$("crop").onchange = $("offer").oninput = meter;
+$("add").onsubmit = async e => {
+  e.preventDefault();
+  const v = id => $(id).value.trim();
+  try{
+    await addDoc(collection(db,"products"), {uid:user.uid, approved:false, name:v("name"), item:v("item"), price:Number(v("price")), qty:v("qty"), place:v("place"), phone:v("phone"), about:v("about"), pre:$("pre").checked, created:serverTimestamp()});
+    e.target.reset(); say(t("sent")); await load();
+  }catch(err){ fail(err); }
+};
+$("rate").onsubmit = async e => {
+  e.preventDefault();
+  const crop = $("rcrop").value.trim();
+  try{
+    await setDoc(doc(db,"prices",crop.toLowerCase().replaceAll("/","-")), {crop, india:Number($("rin").value), intl:Number($("rint").value), source:$("rsrc").value.trim(), date:new Date().toLocaleDateString("en-IN")});
+    e.target.reset(); await load();
+  }catch(err){ fail(err); }
+};
+onAuthStateChanged(auth, async u => {
+  user = u; $("out").hidden = !!u; $("app").hidden = !u; admin = false;
+  if(!u) return;
+  try{
+    try{ admin = (await getDoc(doc(db,"admins",u.uid))).exists(); }catch{}
+    $("add").hidden = role() !== "farmer"; $("rate").hidden = !admin;
+    who(); await load();
+  }catch(err){ fail(err); }
+});
+translate();
+</script>
+</body>
+</html>
